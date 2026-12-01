@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 ## [Sin publicar]
 
+## [1.1.2] - 2026-12-01
+
+### Cambiado
+- Sin cambios de funcionamiento: comentarios internos del código revisados (referencias a documentación no pública sustituidas por las fuentes oficiales de la DGC).
+
 ## [1.1.1] - 2026-11-26
 
 ### Corregido
