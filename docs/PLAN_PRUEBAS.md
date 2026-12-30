@@ -60,6 +60,9 @@ Las pruebas que ya hay (`*_test.py`) cubren el uso normal y los fallos encontrad
 los casos de la sección 2 que falten.
 
 - Caso real (23/11/2026, ficheros no guardados en el repositorio): segregación con `gml:id` distinto y 6 decimales que la Sede validó en positivo: GMLID y DECIMALES solo como información (`validador_test.py`).
+- Ortofotos históricas (`ortofotos_test.py`): lista y vuelo más cercano, tabla de infoVuelos (entidades, filas desconocidas, vacía), servicio caído o en mantenimiento (no se crea nada), una sola capa para la barra, Fijar sin repetir, capa o grupo borrados por el usuario, SRC que el IGN no ofrece, proyecto vacío (mapa de fondo antes), flechas en los extremos, error escapado, casilla recordada, con el Catastro a una fecha (también con el Catastro caído y sin red), Validar › Ver cómo era antes, tarea tardía o cancelada.
+- Mover lindero (`lindero_test.py`): batería de 7 formas (rectángulos, girados, trapecio, lindero quebrado, con patio, de 1 km, estrecha de 2 × 200 m) × 5 superficies × paralelo y girando sobre cada extremo, con la superficie pedida, el contorno y sus vértices intactos y las dos válidas de un recinto; desplazamiento y sentido del giro; errores (no lindan, esquina, solape, enclave, dos tramos, superficie fuera de rango, varios recintos, modo, U con trozos); panel: botón que pliega «Dividir», lista con superficies, «debe quedar con», «gana» y «pierde», valores raros, 1 o 3 seleccionadas, lindero en el mapa y fuera al plegar o cerrar, mover con un solo Ctrl+Z, datos y subsanación, GML creado después, capa en EPSG:4326 y sin capa.
+- Bloque de firma (`firma_test.py`): sin y con casilla, numerado y en el índice, fecha en letra, sin lugar ni autor ni titulación, texto escapado, solo el nombre del GML, HTML bien formado, campos del panel activados y recordados.
 
 ## 4. Orden
 

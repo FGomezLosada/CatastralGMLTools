@@ -43,6 +43,7 @@ from ..core.ficheros import misma_ruta
 from ..core.incidencias import AVISO, ERROR, INFO
 from . import desplazable
 from .bloque_division import BloqueDivision
+from .bloque_lindero import BloqueLindero
 from .pestana_validar import PROPIEDAD_GML, cargar
 
 COL_N, COL_ID, COL_NS, COL_LABEL, COL_AREA, COL_ESTADO = range(6)
@@ -53,6 +54,7 @@ AUTOMATICO = 0  #Dato del combo de SRC para «automático»
 PROPIEDAD_TERRITORIO = 'catastral_gml_tools/territorio'  #La pone la pestaña Descargar en las capas de Navarra
 MAX_FILAS = 100
 TEXTO_DIVIDIR = {False: "Dividir parcela ▸", True: "Dividir parcela ▾"}  #Cerrado / abierto
+TEXTO_LINDERO = {False: "Mover lindero ▸", True: "Mover lindero ▾"}
 
 
 def miles(numero):
@@ -151,6 +153,13 @@ class PestanaParcela(QWidget):
         self.dividirBoton.setToolTip("Abre (o pliega) las opciones para dividir la parcela seleccionada en el mapa: partes "
                                      "iguales, porcentajes, superficies, cuotas o franjas")
         herramientas.addWidget(self.dividirBoton)
+        #Mover lindero entre dos colindantes (mejora 35, maqueta del 04/11/2026)
+        self.linderoBoton = QPushButton(QgsApplication.getThemeIcon('/mActionVertexToolActiveLayer.svg'),
+                                        TEXTO_LINDERO[False], self)
+        self.linderoBoton.setCheckable(True)
+        self.linderoBoton.setToolTip("Abre (o pliega) las opciones para mover el lindero entre las dos parcelas "
+                                     "seleccionadas en el mapa sin cambiar el contorno de las dos juntas (subsanación)")
+        herramientas.addWidget(self.linderoBoton)
         herramientas.addStretch(1)
         principal.addLayout(herramientas)
         self.unirInfo = QLabel(self)  #Qué hará «Unir parcelas» (solo cuando se puede pulsar)
@@ -159,6 +168,8 @@ class PestanaParcela(QWidget):
         principal.addWidget(self.unirInfo)
         self.division = BloqueDivision(self, self)  #Fase 10: se abre con «Dividir parcela»
         principal.addWidget(self.division)
+        self.lindero = BloqueLindero(self, self)  #Se abre con «Mover lindero»
+        principal.addWidget(self.lindero)
 
         # 3. Revisar
         principal.addWidget(desplazable.TituloPaso(3, "Revisar", self))
@@ -260,6 +271,8 @@ class PestanaParcela(QWidget):
         self.unirBoton.clicked.connect(self.unir_seleccionadas)
         self.dividirBoton.toggled.connect(self.abrir_division)
         self.division.collapsedStateChanged.connect(self.division_plegada)
+        self.linderoBoton.toggled.connect(self.abrir_lindero)
+        self.lindero.collapsedStateChanged.connect(self.lindero_plegado)
         self.crearBoton.clicked.connect(self.crear_gml)
 
     # ------------------------------------------------------------------ Capa y tabla
@@ -302,6 +315,7 @@ class PestanaParcela(QWidget):
         self.seguir_seleccion(capa)
         self.actualizar_unir()
         self.division.actualizar()
+        self.lindero.actualizar()
         #Sin señales mientras se rellenan los campos: si no, la tabla se recalculaba 3 o 4 veces seguidas
         for widget in (self.campoId, self.campoLabel, self.soloSeleccion):
             widget.blockSignals(True)
@@ -395,6 +409,7 @@ class PestanaParcela(QWidget):
         self.recargar()
         self.actualizar_unir()
         self.division.actualizar()
+        self.lindero.actualizar()
 
     def capa_guardada(self, *args):
         """
@@ -410,6 +425,7 @@ class PestanaParcela(QWidget):
             return
         self.actualizar_unir()
         self.division.actualizar()  #Lados de la parcela seleccionada
+        self.lindero.actualizar()  #Las dos parcelas y su lindero común
         if self.soloSeleccion.isChecked():
             self.recargar()
 
@@ -465,9 +481,24 @@ class PestanaParcela(QWidget):
         self.paso1.estado.setToolTip("\n".join(ayuda))
 
     def abrir_division(self, abierto):
-        """Botón «Dividir parcela»: abre o pliega sus opciones, justo debajo."""
+        """Botón «Dividir parcela»: abre o pliega sus opciones, justo debajo (y pliega las de mover lindero)."""
+        if abierto and not self.lindero.isCollapsed():
+            self.lindero.setCollapsed(True)
         self.division.setCollapsed(not abierto)
         self.dividirBoton.setText(TEXTO_DIVIDIR[bool(abierto)])
+
+    def abrir_lindero(self, abierto):
+        """Botón «Mover lindero»: abre o pliega sus opciones (y pliega las de dividir, para que el panel no crezca)."""
+        if abierto and not self.division.isCollapsed():
+            self.division.setCollapsed(True)
+        self.lindero.setCollapsed(not abierto)
+        self.linderoBoton.setText(TEXTO_LINDERO[bool(abierto)])
+
+    def lindero_plegado(self, plegado):
+        self.linderoBoton.blockSignals(True)
+        self.linderoBoton.setChecked(not plegado)
+        self.linderoBoton.blockSignals(False)
+        self.linderoBoton.setText(TEXTO_LINDERO[not plegado])
 
     def division_plegada(self, plegado):
         """Si las opciones se abren o pliegan desde fuera (p. ej. las pruebas), el botón lo refleja."""

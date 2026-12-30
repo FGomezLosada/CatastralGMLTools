@@ -219,10 +219,26 @@ class PestanaUtilidades(QWidget):
         self.cabida.setToolTip("Cabida inscrita en el Registro (o la del título): se compara con la superficie total del GML")
         formulario.addRow("Cabida inscrita", self.cabida)
         self.autor = QLineEdit(QgsSettings().value(CLAVE_AUTOR, '', type=str), pagina)
-        self.autor.setPlaceholderText("opcional: nombre, titulación, nº de colegiado")
-        self.autor.setToolTip("Se escribe en la cabecera del informe y se recuerda para la próxima vez")
+        self.autor.setPlaceholderText("opcional: nombre y apellidos")
+        self.autor.setToolTip("Se escribe en la cabecera del informe (y en la firma) y se recuerda para la próxima vez")
         formulario.addRow("Autor", self.autor)
         caja.addLayout(formulario)
+        #Bloque de firma (petición del 30/12/2026, maqueta aprobada): lo escribe el usuario y se recuerda como el autor
+        self.firma = QCheckBox("Bloque de firma al final del informe", pagina)
+        self.firma.setToolTip("Añade un apartado «Firma»: las coordenadas corresponden a este GML, el lugar y la fecha, y "
+                              "el espacio para firmar. Para entregar el informe a una notaría o al Registro")
+        self.firma.setChecked(QgsSettings().value(CLAVE_FIRMA, False, type=bool))
+        caja.addWidget(self.firma)
+        firma_form = QFormLayout()
+        self.titulacion = QLineEdit(QgsSettings().value(CLAVE_TITULACION, '', type=str), pagina)
+        self.titulacion.setPlaceholderText("opcional: p. ej. Geógrafo · Colegiado nº …")
+        firma_form.addRow("Titulación", self.titulacion)
+        self.lugar = QLineEdit(QgsSettings().value(CLAVE_LUGAR, '', type=str), pagina)
+        self.lugar.setPlaceholderText("opcional: localidad (la fecha es la del día)")
+        firma_form.addRow("Lugar", self.lugar)
+        caja.addLayout(firma_form)
+        self.firma.toggled.connect(self.firma_cambiada)
+        self.firma_cambiada(self.firma.isChecked())
         self.colindantes = QCheckBox("Linderos con el Catastro", pagina)
         self.colindantes.setToolTip("Consulta las parcelas catastrales de alrededor para decir con quién linda cada lado "
                                     "(datos públicos de la Dirección General del Catastro); sin internet, el informe sale "
@@ -434,6 +450,16 @@ class PestanaUtilidades(QWidget):
         """La cabida escrita en m² (admite coma decimal y puntos de millar), None si está vacía; ValueError si no vale."""
         return su.leer_cabida(self.cabida.text())
 
+    def firma_cambiada(self, marcada):
+        self.titulacion.setEnabled(marcada)
+        self.lugar.setEnabled(marcada)
+
+    def datos_firma(self):
+        """Lo que pide el bloque de firma, o None si no está marcado."""
+        if not self.firma.isChecked():
+            return None
+        return {'titulacion': self.titulacion.text().strip(), 'lugar': self.lugar.text().strip()}
+
     def crear_informe(self, *args, segundo_plano=True):
         """Lee el GML y, si se piden los linderos con el Catastro, consulta las colindantes en segundo plano."""
         self.dock.messageBar.clearWidgets()
@@ -444,6 +470,9 @@ class PestanaUtilidades(QWidget):
             self.dock.warn("La cabida inscrita debe ser un número de metros cuadrados (p. ej. 1250,5)")
             return None
         QgsSettings().setValue(CLAVE_AUTOR, self.autor.text().strip())
+        QgsSettings().setValue(CLAVE_FIRMA, self.firma.isChecked())
+        QgsSettings().setValue(CLAVE_TITULACION, self.titulacion.text().strip())
+        QgsSettings().setValue(CLAVE_LUGAR, self.lugar.text().strip())
         lectura = gl.leer(ruta)
         errores = [i for i in lectura.incidencias if i.nivel == ERROR]
         if errores or not lectura.elementos:  #Borrado o cambiado después de elegirlo
@@ -472,7 +501,7 @@ class PestanaUtilidades(QWidget):
         lista = su.fichas(lectura, None if consulta is None else [(e.local_id, e.geometria) for e in vecinas])
         try:
             destino = su.escribir(lectura, ruta, lista, inscrita=self.cabida_inscrita(), autor=self.autor.text().strip(),
-                                  consulta=consulta, vecinas=vecinas, ortofoto=ortofoto)
+                                  consulta=consulta, vecinas=vecinas, ortofoto=ortofoto, firma=self.datos_firma())
             self.ultimos_csv = su.escribir_csv(lista, ruta)  #Para una hoja de cálculo (mejora 25)
         except (OSError, ValueError) as e:
             self.dock.warn(f"No se ha podido escribir el informe: {e}")
@@ -513,6 +542,9 @@ class PestanaUtilidades(QWidget):
 
 
 CLAVE_AUTOR = 'catastral_gml_tools/autor_informe'
+CLAVE_FIRMA = 'catastral_gml_tools/firma_informe'
+CLAVE_TITULACION = 'catastral_gml_tools/titulacion_informe'
+CLAVE_LUGAR = 'catastral_gml_tools/lugar_informe'
 
 
 def consultar_colindantes(lectura):

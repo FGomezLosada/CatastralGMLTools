@@ -44,8 +44,10 @@ construcciones. También permite revisarlos y comprobarlos antes de subirlos.</p
 <ol>
   <li><a href="#flujo">Flujo de trabajo: de la referencia catastral a la Sede</a></li>
   <li><a href="#pestanas">Pestañas del panel</a></li>
-  <li><a href="#descargar">Descargar una parcela</a> (pestaña Descargar) · <a href="#catastro-fecha">Catastro a una fecha</a></li>
-  <li><a href="#crear-parcela">Crear el GML de parcela</a> (pestaña Parcela) · <a href="#dividir">Dividir una parcela</a></li>
+  <li><a href="#descargar">Descargar una parcela</a> (pestaña Descargar) · <a href="#catastro-fecha">Catastro a una fecha</a>
+  · <a href="#ortofotos-historicas">Ortofotos históricas</a></li>
+  <li><a href="#crear-parcela">Crear el GML de parcela</a> (pestaña Parcela) · <a href="#dividir">Dividir una parcela</a> ·
+  <a href="#mover-lindero">Mover lindero</a></li>
   <li><a href="#edificio">Crear el GML de edificio (ICUC)</a> (pestaña Edificio) · <a href="#multirrecinto">Un edificio con varios cuerpos</a></li>
   <li><a href="#validar">Revisar y validar un GML</a> (pestaña Validar)</li>
   <li><a href="#antes-de-presentar">Antes de presentar el GML</a></li>
@@ -158,6 +160,27 @@ si el Catastro ha modificado algún lindero después del levantamiento o de la e
 descargar la geometría de otras fechas. Después de comparar un GML con el Catastro, en la pestaña Validar el botón
 <a href="#ver-antes">Ver cómo era antes</a> añade esta misma capa y acerca el mapa al GML.</p>
 
+<h3 id="ortofotos-historicas">Ortofotos históricas</h3>
+<p>En el mismo bloque, <strong>Ortofotos históricas</strong> muestra cómo era el terreno en otros años, con los vuelos
+del servicio «Ortofotos históricas de España y PNOA anual» del Instituto Geográfico Nacional: PNOA de cada año de 2004 a
+2024, SIGPAC (1997–2003), OLISTAT (1997–1998), Nacional (1981–1986), Interministerial (1973–1986) y el vuelo Americano
+de 1956–1957. Sirve para ver desde cuándo existe un muro, una construcción o un camino y si la realidad física ha
+cambiado.</p>
+<ol>
+  <li>Despliegue el bloque <strong>Catastro a una fecha</strong>. El plugin pregunta al IGN qué vuelos tienen imagen en
+  el centro del mapa (cada vuelo cubre solo una parte de España) y la barra recorre solo esos. Si se mueve a otra zona,
+  pulse <strong>Vuelos de esta zona</strong>.</li>
+  <li>Arrastre la barra o use las flechas ◀ ▶. La capa <strong>Ortofoto histórica</strong> cambia de vuelo al soltar la
+  barra: es una sola capa, en el grupo «Ortofotos históricas», encima del mapa de fondo.</li>
+  <li>Para comparar dos años, pulse <strong>Fijar esta ortofoto</strong>: ese vuelo queda como capa aparte, que la barra ya
+  no cambia, y puede seguir moviendo la barra.</li>
+  <li>Con la casilla <strong>Al añadir el Catastro de una fecha, poner también la ortofoto de ese año</strong> marcada
+  (se recuerda), «Añadir capa» y «Ver cómo era antes» ponen además la ortofoto del vuelo más cercano a esa fecha.</li>
+</ol>
+<div class="capturas"><figure><img src="img/descargar_fecha.png" class="panel" alt="Bloque «Catastro a una fecha» abierto, con la barra de las ortofotos históricas en el PNOA 2006 y los vuelos con imagen en la zona."><figcaption>Bloque «Catastro a una fecha» con la barra de las ortofotos históricas: 13 vuelos con imagen en la zona.</figcaption></figure></div>
+<p>Si el servicio del IGN no responde, el plugin lo dice y no crea ninguna capa. Las ortofotos son imágenes, solo para
+consultar, y pueden no coincidir al centímetro con la cartografía catastral.</p>
+
 <h3>Navarra</h3>
 <p>En la pestaña <strong>Descargar</strong> también se pueden bajar parcelas de Navarra: escriba municipio, polígono y parcela
 (por ejemplo <code>201-4-112</code>) o haga clic en el mapa. Se descargan del servicio INSPIRE del Gobierno de Navarra (Registro
@@ -253,18 +276,37 @@ centímetros pasan solas a la parcela vecina.</p>
 operación de la escritura: <strong>segregación</strong> (la mayor conserva la referencia catastral) o
 <strong>división</strong> (todas son parcelas nuevas). Si la capa tiene más parcelas, la tabla (y el GML) pasa a
 llevar solo las resultantes, como al unir; Ctrl+Z lo deshace todo.</p>
-<p><strong>Corregir el lindero entre dos colindantes</strong> (la misma superficie total, pasar metros de una a otra):
-seleccione las dos, pulse <strong>Unir parcelas</strong> y después divida la unida con <strong>Superficies</strong> (la
-que debe quedar a un lado), con linderos paralelos al lado que convenga o desde un vértice. En la tabla, escriba en la
-nueva la referencia catastral de la otra (namespace SDGC) y elija la alteración <strong>Subsanación de
-discrepancias</strong>: las dos conservan su referencia y el contorno del conjunto no cambia. Validar lo confirma al
-comparar con el Catastro.</p>
+<p><strong>Corregir el lindero entre dos colindantes</strong> (la misma superficie total, pasar metros de una a otra): use
+<a href="#mover-lindero">Mover lindero</a>.</p>
 <p>Las parcelas nuevas no heredan la referencia catastral: en el mapa se rotulan «(nueva)» y la tabla les propone el
 identificador según la operación (<code>Seg_1</code>, <code>Div_1</code>…). En una segregación, la referencia se queda en la
 parcela mayor.</p>
 <p>Al pulsar <strong>Dividir</strong> la parcela se sustituye en la capa por las nuevas (la capa queda en edición; guárdela
 para conservarlas) y el asistente propone la operación elegida. <strong>Ctrl+Z</strong> deshace la división y devuelve la
 tabla y la alteración a como estaban. Si la capa está en coordenadas geográficas, la división se calcula en el huso UTM del GML.</p>
+
+<h3 id="mover-lindero">Mover el lindero entre dos colindantes</h3>
+<p>Para rectificar el lindero entre dos parcelas vecinas sin cambiar el contorno de las dos juntas (subsanación de
+discrepancias: la escritura o el levantamiento dan otra superficie a cada una, pero el conjunto es el mismo). Seleccione
+en el mapa las <strong>dos parcelas colindantes</strong> y pulse <strong>Mover lindero ▸</strong> (junto a «Dividir
+parcela»; abrir uno pliega el otro). El panel muestra el lindero común y su longitud; en el mapa se ve en gris discontinuo
+y el nuevo, en rojo.</p>
+<ol>
+  <li><strong>Parcela</strong>: la que tiene la superficie conocida (la otra se queda con el resto).</li>
+  <li><strong>Superficie</strong>: «debe quedar con» los m² finales, o cuántos m² «gana» o «pierde».</li>
+  <li><strong>Cómo</strong>: <strong>paralelo al lindero actual</strong> (se desplaza sin girar; el panel dice cuántos
+    metros y hacia qué parcela) o <strong>girando sobre el extremo 1 o el 2</strong> (el lindero nuevo sale de ese
+    extremo, que no se mueve: útil cuando un mojón es seguro). El extremo 1 es el primero del lindero común en el mapa.</li>
+  <li>Revise las superficies antes y después y pulse <strong>Mover lindero</strong>.</li>
+</ol>
+<p>Las dos parcelas conservan su referencia catastral y sus datos, los vértices del contorno se mantienen y el asistente
+propone <strong>Subsanación de discrepancias</strong>. La capa queda en edición; <strong>Ctrl+Z</strong> deshace el
+cambio de las dos a la vez. Si el lindero actual tiene quiebros, se avisa de que el nuevo será recto. No se puede mover si
+las parcelas no lindan (o solo se tocan en un punto), se solapan, una está dentro de la otra, lindan por más de un tramo,
+alguna tiene varios recintos o la parcela elegida quedaría en varios trozos (por ejemplo, en una U): el panel dice por qué.
+Si la capa está en coordenadas geográficas, se calcula en el huso UTM del GML. Validar confirma después, al comparar con
+el Catastro, que el contorno del conjunto no ha cambiado.</p>
+<div class="capturas"><figure><img src="img/parcela_lindero.png" class="panel" alt="«Mover lindero ▾» abierto con dos parcelas colindantes: la elegida gana 20 m² con el lindero paralelo al actual."><figcaption>«Mover lindero ▾» abierto: la elegida gana 20 m² con el lindero paralelo al actual.</figcaption></figure></div>
 
 <h2 id="edificio">Crear el GML de edificio (ICUC) <small>(pestaña Edificio)</small></h2>
 <p>El GML de edificio sirve para el Informe Catastral de Ubicación de las Construcciones (ICUC). En la pestaña
@@ -386,7 +428,8 @@ a partir de la geometría (en rojo si no coinciden). <strong>Cargar en el mapa</
 por tipo y una etiqueta con el identificador, para compararlo con la cartografía.</p>
 <p id="ver-antes"><strong>Ver cómo era antes.</strong> Se activa después de «Comparar con el Catastro». Añade al mapa el
 Catastro tal como estaba en la fecha elegida en Descargar › <a href="#catastro-fecha">Catastro a una fecha</a>
-(01/01/2005 si no se ha elegido otra) y acerca el mapa al GML. Cuando un lindero no coincide, permite comprobar si lo ha
+(01/01/2005 si no se ha elegido otra), con la <a href="#ortofotos-historicas">ortofoto histórica</a> de ese año si está
+marcada su casilla, y acerca el mapa al GML. Cuando un lindero no coincide, permite comprobar si lo ha
 modificado el Catastro y, probando otras fechas, desde cuándo. Es un dato útil para justificar una discrepancia o un
 <a href="#u-ajuste">doble GML</a>.</p>
 
@@ -592,6 +635,11 @@ no exceden del 10 % de la inscrita (art. 9.b), constancia sin expediente hasta e
 descriptiva y gráfica de plena coincidencia (art. 201.3.a) y rectificación hasta el 5 % (art. 201.3.b). Es una
 referencia: la valoración corresponde al registrador. El campo <strong>Autor</strong> (opcional) va en la cabecera y se
 recuerda. El informe no es un documento oficial.</p>
+<p id="firma"><strong>Bloque de firma.</strong> Con la casilla <strong>Bloque de firma al final del informe</strong>, el
+informe termina con un apartado «Firma»: indica que las coordenadas corresponden a la representación gráfica de ese GML,
+con el lugar y la fecha del día, y deja el espacio para firmar con el autor y la <strong>Titulación</strong> (por ejemplo,
+la profesión y el número de colegiado). Sirve para entregar las coordenadas a una notaría o al Registro. La casilla, la
+titulación y el lugar se recuerdan, como el autor; el plugin no los toma de ningún informe de la Sede.</p>
 <p><strong>Para una hoja de cálculo.</strong> Junto al informe se guardan dos CSV: <code>…_parcelas.csv</code> (una fila
 por parcela: superficies, perímetro, número de vértices y linderos) y <code>…_vertices.csv</code> (una fila por vértice:
 coordenadas y lado hasta el siguiente). Se abren con doble clic en Excel o LibreOffice en castellano (separados por «;»,
@@ -635,7 +683,8 @@ procedimientos: el plugin los detecta y lo indica, y descarga sus parcelas de su
 <h3>Datos</h3>
 <p>Los datos descargados proceden de los servicios públicos de la <strong>Dirección General del Catastro</strong> y se
 citan siempre con esa fuente y la fecha de descarga. El plugin no usa ni muestra datos protegidos (titulares ni
-valores catastrales) y no incluye datos del Catastro en su instalación.</p>
+valores catastrales) y no incluye datos del Catastro en su instalación. Las ortofotos, actual e históricas, son del
+Instituto Geográfico Nacional (CC BY 4.0) y se citan en los metadatos de cada capa.</p>
 
 <h2>English</h2>
 <p>Catastral GML Tools creates, checks and converts the cadastral parcel and building GML files required by the Spanish

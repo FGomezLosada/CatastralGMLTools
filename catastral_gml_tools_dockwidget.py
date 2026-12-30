@@ -228,6 +228,7 @@ class CatastralGMLToolsDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             if self.tabWidget.widget(indice) is getattr(self, 'tabParcela', None):
                 self.pestanaParcela.activar_capa()  #Seleccionar en el mapa y Ctrl+Z, sobre la capa de trabajo
             self.pestanaParcela.division.marcar_lado()  #La marca del lado solo con la pestaña Parcela a la vista
+            self.pestanaParcela.lindero.marcar_lado()
         if hasattr(self, 'pestanaUtilidades'):
             self.pestanaUtilidades.ajuste.mostrar_en_mapa()  #Los pares de puntos, solo con el ajuste a la vista
 
@@ -235,7 +236,9 @@ class CatastralGMLToolsDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         """Pestaña Descargar: una parcela por referencia catastral o con un clic en el mapa."""
         self.tabDescargarPendiente.hide()
         self.pestanaDescargar = PestanaDescargar(self, self.tabDescargar)
-        self.tabDescargarLayout.insertWidget(1, self.pestanaDescargar, 1)
+        #En una zona desplazable, como Parcela: con «Catastro a una fecha» abierto (ortofotos históricas, 30/12/2026) el
+        #contenido no cabía en un panel de 640 px y los textos se cortaban
+        self.tabDescargarLayout.insertWidget(1, desplazable.envolver(self.pestanaDescargar, self.tabDescargar), 1)
 
     def setup_utilidades(self):
         """Pestaña Utilidades: lista numerada (unir GML, convertir a 4.0…); se abre la que se usa."""
@@ -265,6 +268,7 @@ class CatastralGMLToolsDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             self.pestanaDescargar.soltar_herramienta()
         if hasattr(self, 'pestanaParcela'):
             self.pestanaParcela.division.soltar()  #La marca del lado en el mapa
+            self.pestanaParcela.lindero.soltar()
         for nombre in ('pestanaDescargar', 'pestanaValidar', 'pestanaUtilidades'):
             pestana = getattr(self, nombre, None)
             if pestana is not None and hasattr(pestana, 'cancelar_tareas'):
@@ -279,6 +283,7 @@ class CatastralGMLToolsDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
             self.pestanaDescargar.soltar_herramienta()
         if hasattr(self, 'pestanaParcela') and not sip.isdeleted(self.pestanaParcela):
             self.pestanaParcela.division.marcar_lado()  #Sin panel no queda la marca roja en el mapa
+            self.pestanaParcela.lindero.marcar_lado()
         if hasattr(self, 'pestanaUtilidades') and not sip.isdeleted(self.pestanaUtilidades):
             if not visible:
                 self.pestanaUtilidades.ajuste.soltar_herramienta()

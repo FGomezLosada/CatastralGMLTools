@@ -305,6 +305,30 @@ def unir_seleccionadas(capa, campo_id=''):
 CAMPOS_IDENTIDAD = ('localId', 'namespace', 'label', 'referencia')
 
 
+def cambiar_geometrias(capa, nuevas, texto="Cambiar geometrías (Catastral GML Tools)"):
+    """
+    Cambia la geometría de varias parcelas (fid → QgsGeometry en el SRC de la capa) en un solo comando de edición:
+    Ctrl+Z las deshace juntas («Mover lindero», mejora 35). Los atributos no cambian. Devuelve False si no se puede.
+    """
+    if not nuevas or any(not capa.getFeature(fid).isValid() for fid in nuevas):
+        return False
+    multi = QgsWkbTypes.isMultiType(capa.wkbType())
+    if not capa.isEditable() and not capa.startEditing():
+        return False
+    capa.beginEditCommand(texto)
+    ok = True
+    for fid, geometria in nuevas.items():
+        g = QgsGeometry(geometria)
+        if multi:
+            g.convertToMultiType()
+        ok = capa.changeGeometry(fid, g) and ok
+    if not ok:
+        capa.destroyEditCommand()
+        return False
+    capa.endEditCommand()
+    return True
+
+
 def dividir_en_capa(capa, fid, piezas, campo_id=None):
     """
     Sustituye la parcela fid por las piezas de una división (geometrías en el SRC de la capa), dentro de un comando de

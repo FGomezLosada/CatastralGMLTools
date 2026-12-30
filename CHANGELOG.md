@@ -2,7 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones según [SemVer](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [1.2.0] - 2026-12-30
+
+### Añadido
+- **Ortofotos históricas** del IGN en Descargar › «Catastro a una fecha» (petición del 30/12/2026, maqueta aprobada con barra deslizante): vuelos del servicio «Ortofotos históricas de España y PNOA anual» (PNOA 2004–2024, SIGPAC, OLISTAT, Nacional, Interministerial y Americano 1956–1957; CC BY 4.0). Una sola capa, «Ortofoto histórica», que cambia de vuelo al soltar la barra o con las flechas ◀ ▶; la barra recorre solo los vuelos con imagen en el centro del mapa (se pregunta al propio servicio, capa «infoVuelos»; en Nerja, 13 de 26), y «Vuelos de esta zona» lo vuelve a consultar. **Fijar esta ortofoto** deja un vuelo como capa aparte para comparar. Con la casilla «poner también la ortofoto de ese año» (se recuerda), «Añadir capa» y Validar › «Ver cómo era antes» ponen además la ortofoto más cercana a la fecha (también si el Catastro está en mantenimiento). El grupo «Ortofotos históricas» va encima del mapa de fondo. Antes de crear una capa se comprueba en segundo plano que el servicio responde: con el servicio caído no se crea nada y se avisa. Prueba nueva `ortofotos_test.py`.
+- **Bloque de firma** en el informe de superficies y coordenadas (Utilidades «7.», petición del 30/12/2026): apartado final «Firma» con la frase de que las coordenadas corresponden a ese GML, el lugar y la fecha en letra, y el espacio para firmar con el autor y la titulación. Casilla, titulación y lugar se recuerdan; el texto va escapado. Prueba nueva `firma_test.py`.
+- **Mover lindero** entre dos colindantes en la pestaña Parcela (mejora 35, maqueta del 04/11/2026), junto a «Dividir parcela»: con las dos seleccionadas, la superficie final de una (o cuánto gana o pierde) y el lindero nuevo paralelo al actual o girando sobre uno de sus extremos. El contorno de las dos juntas y sus vértices no cambian, las dos conservan su referencia y sus datos, el asistente propone la subsanación de discrepancias y un solo Ctrl+Z lo deshace. En el mapa, el lindero actual (gris discontinuo) y el nuevo (rojo) antes de mover. Errores claros si no lindan, se tocan en un punto, se solapan, una rodea a la otra, lindan por varios tramos, tienen varios recintos o la elegida quedaría en trozos; aviso si el lindero actual tiene quiebros (el nuevo es recto). En capas geográficas se calcula en UTM. Sustituye a la receta «Unir parcelas» + «Dividir» de la ayuda. Prueba nueva `lindero_test.py` (batería de 105 casos: 7 formas × 5 superficies × 3 modos).
+
+### Cambiado
+- La pestaña Descargar va en una zona desplazable, como Parcela y Edificio: con «Catastro a una fecha» abierto, en un panel de 640 px los textos se cortaban.
+- `tools/run_tests.py` guarda la traza de Python si QGIS se cierra de golpe (antes solo se veía el código 0xC0000005).
 
 ## [1.1.2] - 2026-12-01
 

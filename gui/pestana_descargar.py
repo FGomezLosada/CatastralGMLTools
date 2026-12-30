@@ -18,6 +18,7 @@ from qgis.core import (
     QgsCoordinateTransform,
     QgsFeedback,
     QgsProject,
+    QgsSettings,
     QgsTask,
 )
 from qgis.gui import QgsCollapsibleGroupBox, QgsMapToolEmitPoint
@@ -37,6 +38,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ..core import catastro_fecha as cf
+from ..core import ortofotos as orto
 from ..core import gml_lector as gl
 from ..core import refcat, servicios
 from ..core.incidencias import AVISO, ERROR, INFO
@@ -45,6 +47,7 @@ from . import estilos, fondo
 
 PROPIEDAD_FUENTE = 'catastral_gml_tools/fuente'  #Cita de la fuente guardada en cada capa descargada
 PROPIEDAD_TERRITORIO = 'catastral_gml_tools/territorio'  #'Navarra' en las capas de Navarra (el GML de la DGC no sirve)
+CLAVE_ORTO_CON_FECHA = 'catastral_gml_tools/ortofoto_con_fecha'  #Casilla «poner también la ortofoto de ese año»
 PROPIEDAD_EDITADA = 'catastral_gml_tools/editada'  #La pone el vigía cuando el usuario empieza a editar una capa descargada
 
 
@@ -74,6 +77,12 @@ class PestanaDescargar(QWidget):
         self.dock = dock
         self.tarea = None          #Tarea en curso (referencia guardada para que Python no la borre)
         self.tarea_fondo = None    #Comprobación de los servicios del mapa de fondo (AU-38)
+        self.tarea_vuelos = None   #Consulta de los vuelos con ortofoto en la zona (ortofotos históricas)
+        self.tarea_orto = None     #Comprobación del servicio de ortofotos antes de crear una capa
+        self.orto_siguiente_paso = None
+        self.vuelos = [v[0] for v in orto.VUELOS]  #Vuelos que recorre la barra: todos, o los que tienen imagen en la zona
+        self.vuelos_consultados = False
+        self.orto_pendiente = None  #Fecha cuya ortofoto se pondrá al llegar los vuelos de la zona
         self.herramienta = None    #Herramienta de mapa para elegir la parcela con un clic
         self.anterior = None       #Herramienta de mapa que había antes, para devolverla
         self.capas = {}            #Capas de la última descarga
@@ -86,6 +95,14 @@ class PestanaDescargar(QWidget):
         self.fondo.toggled.connect(self.mostrar_estado_fondo)
         self.fechaBoton.clicked.connect(self.anadir_fecha)
         self.transparencia.valueChanged.connect(self.transparencia_cambiada)
+        self.ortoBarra.valueChanged.connect(self.orto_soltada)
+        self.ortoBarra.sliderMoved.connect(self.orto_moviendo)
+        self.ortoAntes.clicked.connect(self.orto_anterior)
+        self.ortoDespues.clicked.connect(self.orto_siguiente)
+        self.ortoFijar.clicked.connect(self.fijar_pulsado)
+        self.ortoZona.linkActivated.connect(self.consultar_vuelos)
+        self.ortoConFecha.toggled.connect(self.recordar_con_fecha)
+        self.grupoFecha.collapsedStateChanged.connect(self.grupo_fecha_abierto)
         self.rc_cambiada(self.rc.text())
 
     def construir(self):
@@ -202,6 +219,48 @@ class PestanaDescargar(QWidget):
         self.transparenciaTexto = QLabel("30 %", self.grupoFecha)
         fila_transparencia.addWidget(self.transparenciaTexto)
         caja.addLayout(fila_transparencia)
+        #Ortofotos históricas del IGN (petición del 30/12/2026, maqueta aprobada con barra deslizante y flechas)
+        self.ortoTitulo = QLabel(f"<b>{orto.GRUPO}</b> <small>(IGN)</small>", self.grupoFecha)
+        caja.addWidget(self.ortoTitulo)
+        fila_barra = QHBoxLayout()
+        self.ortoAntes = QToolButton(self.grupoFecha)
+        self.ortoAntes.setArrowType(Qt.ArrowType.LeftArrow)
+        self.ortoAntes.setToolTip("Vuelo anterior")
+        fila_barra.addWidget(self.ortoAntes)
+        self.ortoBarra = QSlider(Qt.Orientation.Horizontal, self.grupoFecha)
+        self.ortoBarra.setTracking(False)  #La capa cambia al soltar la barra: no se pide una imagen en cada movimiento
+        self.ortoBarra.setPageStep(1)
+        self.ortoBarra.setToolTip("Arrastre para recorrer los vuelos del IGN: la capa «Ortofoto histórica» cambia al soltar")
+        fila_barra.addWidget(self.ortoBarra, 1)
+        self.ortoDespues = QToolButton(self.grupoFecha)
+        self.ortoDespues.setArrowType(Qt.ArrowType.RightArrow)
+        self.ortoDespues.setToolTip("Vuelo siguiente")
+        fila_barra.addWidget(self.ortoDespues)
+        caja.addLayout(fila_barra)
+        self.ortoActual = QLabel(self.grupoFecha)
+        self.ortoActual.setWordWrap(True)
+        caja.addWidget(self.ortoActual)
+        self.ortoZona = QLabel(self.grupoFecha)
+        self.ortoZona.setWordWrap(True)
+        caja.addWidget(self.ortoZona)
+        fila_fijar = QHBoxLayout()
+        self.ortoFijar = QPushButton(QgsApplication.getThemeIcon('/mActionAddWmsLayer.svg'), "Fijar esta ortofoto",
+                                     self.grupoFecha)
+        self.ortoFijar.setToolTip("Deja este vuelo como capa aparte, que la barra ya no cambia, para compararlo con otro")
+        fila_fijar.addWidget(self.ortoFijar)
+        fila_fijar.addStretch(1)
+        caja.addLayout(fila_fijar)
+        self.ortoConFecha = QCheckBox("Al añadir el Catastro de una fecha, poner también la ortofoto de ese año",
+                                      self.grupoFecha)
+        self.ortoConFecha.setChecked(QgsSettings().value(CLAVE_ORTO_CON_FECHA, True, type=bool))
+        caja.addWidget(self.ortoConFecha)
+        nota_orto = QLabel(f"<small>Cada vuelo cubre solo una parte de España: la barra recorre los que tienen imagen en el "
+                           f"centro del mapa. {orto.ATRIBUCION}.</small>", self.grupoFecha)
+        nota_orto.setToolTip("Vuelos del IGN: PNOA anual 2004–2024, SIGPAC 1997–2003, OLISTAT 1997–1998, Nacional "
+                             "1981–1986, Interministerial 1973–1986 y Americano (Serie B) 1956–1957")
+        nota_orto.setWordWrap(True)
+        caja.addWidget(nota_orto)
+        self.poner_vuelos(self.vuelos, orto.cercano(self.fecha.date().toPyDate()), consultados=False)
         #Plegado al empezar: abierto, la pestaña no cabía en una pantalla baja (panel_casos_test, 3.40)
         self.grupoFecha.setCollapsed(True)
         principal.addWidget(self.grupoFecha)
@@ -218,7 +277,7 @@ class PestanaDescargar(QWidget):
         self.transparenciaTexto.setText(f"{valor} %")
         cf.fijar_transparencia(valor)
 
-    def anadir_fecha(self, *args, extension=None):
+    def anadir_fecha(self, *args, extension=None, segundo_plano=True):
         """
         Añade el Catastro de la fecha elegida. extension (QgsRectangle en el SRC del lienzo): acerca el mapa a ella (lo
         usa «Ver cómo era antes» de Validar). En un proyecto vacío, antes el mapa de fondo (como «Elegir en el mapa»).
@@ -231,6 +290,8 @@ class PestanaDescargar(QWidget):
         capa, nueva, error = cf.anadir(fecha, proyecto, self.transparencia.value())
         if capa is None:
             self.dock.warn(error)
+            if self.ortoConFecha.isChecked():  #La ortofoto no depende del Catastro (en mantenimiento el 30/12/2026)
+                self.ortofoto_de_fecha(fecha, segundo_plano=segundo_plano)
             return None
         nodo = proyecto.layerTreeRoot().findLayer(capa.id())
         if nodo is not None:
@@ -244,7 +305,190 @@ class PestanaDescargar(QWidget):
             lienzo.refresh()
         self.dock.notify(f"{cf.nombre_capa(fecha)}{'' if nueva else ' (ya estaba)'}: la fecha sale en rojo arriba en el "
                          "mapa. Es una imagen del Catastro de entonces, solo para ver", Qgis.MessageLevel.Info, 8)
+        if self.ortoConFecha.isChecked():
+            self.ortofoto_de_fecha(fecha, segundo_plano=segundo_plano)
         return capa
+
+    # ------------------------------------------------------------------ Ortofotos históricas
+
+    def poner_vuelos(self, vuelos, elegido=None, consultados=True, error=''):
+        """La barra recorre esos vuelos y queda en el elegido (o en el más cercano al que tenía); no pide imágenes."""
+        actual = self.vuelo_actual()
+        self.vuelos = list(vuelos) or [v[0] for v in orto.VUELOS]
+        self.vuelos_consultados = consultados and bool(vuelos)
+        elegido = elegido if elegido in self.vuelos else orto.cercano(orto.anio(elegido) or orto.anio(actual) or 2005,
+                                                                       self.vuelos)
+        self.ortoBarra.blockSignals(True)
+        self.ortoBarra.setRange(0, len(self.vuelos) - 1)
+        self.ortoBarra.setValue(self.vuelos.index(elegido))
+        self.ortoBarra.blockSignals(False)
+        if self.vuelos_consultados:
+            zona = f"{len(self.vuelos)} vuelos con imagen en el centro del mapa"
+        elif error:
+            zona = f"Todos los vuelos: no se ha podido consultar cuáles tienen imagen aquí ({html.escape(error)})"
+        else:
+            zona = "Todos los vuelos (algunos pueden salir vacíos en esta zona)"
+        self.ortoZona.setText(f"<small>{zona} · <a href='zona'>Vuelos de esta zona</a></small>")
+        self.mostrar_vuelo(self.ortoBarra.value())
+
+    def vuelo_actual(self):
+        i = self.ortoBarra.value()
+        return self.vuelos[i] if 0 <= i < len(self.vuelos) else None
+
+    def mostrar_vuelo(self, indice):
+        vuelo = self.vuelos[indice] if 0 <= indice < len(self.vuelos) else None
+        self.ortoActual.setText(f"<b>{html.escape(orto.titulo(vuelo))}</b> · la capa «{orto.NOMBRE_BARRA}» cambia al "
+                                "soltar la barra" if vuelo else '')
+        self.ortoAntes.setEnabled(indice > 0)
+        self.ortoDespues.setEnabled(indice < len(self.vuelos) - 1)
+
+    def orto_moviendo(self, indice):
+        """Mientras se arrastra: solo el nombre del vuelo (la imagen se pide al soltar)."""
+        self.mostrar_vuelo(indice)
+
+    def orto_soltada(self, indice):
+        self.mostrar_vuelo(indice)
+        self.poner_ortofoto()
+
+    def fijar_pulsado(self, *args):
+        self.fijar_ortofoto()
+
+    def orto_anterior(self, *args):
+        self.ortoBarra.setValue(self.ortoBarra.value() - 1)
+
+    def orto_siguiente(self, *args):
+        self.ortoBarra.setValue(self.ortoBarra.value() + 1)
+
+    def servicio_orto(self, siguiente, segundo_plano=True):
+        """
+        Antes de crear una capa del IGN se comprueba en segundo plano que responde (con el servicio caído, crear la capa
+        dejaba QGIS esperando). Luego se llama a siguiente (método de esta pestaña). Devuelve True si ya se puede seguir.
+        """
+        if not orto.hay_que_comprobar():
+            return True
+        if not segundo_plano:
+            orto.comprobar()
+            return True
+        if self.tarea_orto is None:
+            self.tarea_orto = TareaCatastro("Catastral GML Tools: comprobando el servicio de ortofotos del IGN",
+                                            orto.comprobar, (), {}, self, 'orto_comprobado')
+            self.orto_siguiente_paso = siguiente
+            QgsApplication.taskManager().addTask(self.tarea_orto)
+        return False
+
+    def orto_comprobado(self, resultado):
+        if sip.isdeleted(self) or self.tarea_orto is None:  #Ya atendida (o cancelada al cerrar el panel)
+            return None
+        self.tarea_orto = None
+        if resultado is None:  #La tarea falló o se canceló: se apunta como caído para no crear la capa
+            orto.apuntar(False, self.motivo("sin respuesta"))
+        siguiente, self.orto_siguiente_paso = self.orto_siguiente_paso, None
+        return getattr(self, siguiente)(segundo_plano=False) if siguiente else None
+
+    def poner_ortofoto(self, segundo_plano=True):
+        """La capa «Ortofoto histórica» con el vuelo de la barra (en un proyecto vacío, antes el mapa de fondo)."""
+        vuelo = self.vuelo_actual()
+        if vuelo is None or not self.servicio_orto('poner_ortofoto', segundo_plano):
+            return None
+        iface = getattr(self.dock, 'iface', None)
+        proyecto = QgsProject.instance()
+        if not proyecto.mapLayers():
+            fondo.asegurar(iface)
+        capa, error = orto.poner(vuelo, proyecto)
+        if capa is None:
+            self.dock.warn(error)
+            return None
+        self.hacer_visible(capa)
+        return capa
+
+    def fijar_ortofoto(self, *args, segundo_plano=True):
+        vuelo = self.vuelo_actual()
+        if vuelo is None or not self.servicio_orto('fijar_ortofoto', segundo_plano):
+            return None
+        capa, nueva, error = orto.fijar(vuelo, QgsProject.instance())
+        if capa is None:
+            self.dock.warn(error)
+            return None
+        self.hacer_visible(capa)
+        self.dock.notify(f"{orto.titulo(vuelo)}{' fijada' if nueva else ' ya estaba fijada'} en el grupo «{orto.GRUPO}»: "
+                         "la barra ya no la cambia", Qgis.MessageLevel.Info, 6)
+        return capa
+
+    def hacer_visible(self, capa):
+        nodo = QgsProject.instance().layerTreeRoot().findLayer(capa.id())
+        if nodo is not None:
+            nodo.setItemVisibilityChecked(True)
+            if nodo.parent() is not None:
+                nodo.parent().setItemVisibilityChecked(True)
+        iface = getattr(self.dock, 'iface', None)
+        if iface is not None and hasattr(iface, 'mapCanvas'):
+            iface.mapCanvas().refresh()
+
+    def recordar_con_fecha(self, marcada):
+        QgsSettings().setValue(CLAVE_ORTO_CON_FECHA, bool(marcada))
+
+    def grupo_fecha_abierto(self, plegado):
+        """Al abrir el grupo por primera vez, se consultan los vuelos con imagen en el centro del mapa."""
+        if not plegado and not self.vuelos_consultados and self.tarea_vuelos is None:
+            self.consultar_vuelos()
+
+    def centro_mapa(self):
+        """(lon, lat) en ETRS89 del centro del mapa, o None si no hay mapa o está fuera de España."""
+        iface = getattr(self.dock, 'iface', None)
+        if iface is None or not hasattr(iface, 'mapCanvas') or not QgsProject.instance().mapLayers():
+            return None
+        lienzo = iface.mapCanvas()
+        try:
+            transformacion = QgsCoordinateTransform(lienzo.mapSettings().destinationCrs(),
+                                                    QgsCoordinateReferenceSystem('EPSG:4258'), QgsProject.instance())
+            punto = transformacion.transform(lienzo.center())
+        except Exception:  # noqa: BLE001 (QgsCsException: el centro no tiene sentido en geográficas)
+            return None
+        if not (-18.5 <= punto.x() <= 4.6 and 27.5 <= punto.y() <= 44.0):  #España, con Canarias
+            return None
+        return punto.x(), punto.y()
+
+    def consultar_vuelos(self, *args, segundo_plano=True):
+        """Pregunta al IGN qué vuelos tienen imagen en el centro del mapa (en segundo plano)."""
+        centro = self.centro_mapa()
+        if centro is None:
+            self.poner_vuelos([], consultados=False)
+            return self.aplicar_pendiente(segundo_plano)
+        if not segundo_plano:
+            return self.vuelos_recibidos(orto.disponibles(*centro), segundo_plano=False)
+        if self.tarea_vuelos is not None:
+            return None  #Ya hay una en curso: al terminar aplica también la fecha pendiente
+        self.ortoZona.setText("<small>Consultando los vuelos con imagen en esta zona…</small>")
+        self.tarea_vuelos = TareaCatastro("Catastral GML Tools: vuelos de ortofoto de la zona", orto.disponibles, centro,
+                                          {}, self, 'vuelos_recibidos')
+        QgsApplication.taskManager().addTask(self.tarea_vuelos)
+        return None
+
+    def vuelos_recibidos(self, resultado, segundo_plano=True):
+        if sip.isdeleted(self):
+            return None
+        self.tarea_vuelos = None
+        vuelos, error = resultado if resultado else ([], self.motivo("sin respuesta"))
+        self.poner_vuelos(vuelos, consultados=bool(vuelos), error=error)
+        return self.aplicar_pendiente(segundo_plano)
+
+    def ortofoto_de_fecha(self, fecha, segundo_plano=True):
+        """Con la casilla marcada: la ortofoto del año más cercano a esa fecha, de los que hay en la zona."""
+        self.orto_pendiente = fecha
+        return self.consultar_vuelos(segundo_plano=segundo_plano)  #Siempre: el mapa puede estar ya en otra zona
+
+    def aplicar_pendiente(self, segundo_plano=True):
+        fecha, self.orto_pendiente = self.orto_pendiente, None
+        if fecha is None:
+            return None
+        vuelo = orto.cercano(fecha, self.vuelos)
+        if vuelo is None:
+            return None
+        self.ortoBarra.blockSignals(True)
+        self.ortoBarra.setValue(self.vuelos.index(vuelo))
+        self.ortoBarra.blockSignals(False)
+        self.mostrar_vuelo(self.ortoBarra.value())
+        return self.poner_ortofoto(segundo_plano=segundo_plano)
 
     # ------------------------------------------------------------------ Referencia
 
@@ -389,7 +633,7 @@ class PestanaDescargar(QWidget):
 
     def cancelar_tareas(self):
         """Al cerrar o recargar el plugin: las consultas en curso se cortan."""
-        for tarea in (self.tarea, self.tarea_fondo):
+        for tarea in (self.tarea, self.tarea_fondo, self.tarea_vuelos, self.tarea_orto):
             if tarea is not None and not sip.isdeleted(tarea):
                 with contextlib.suppress(RuntimeError):
                     tarea.cancel()

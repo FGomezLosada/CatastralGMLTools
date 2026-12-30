@@ -158,8 +158,9 @@ class PestanaValidar(QWidget):
         self.antesBoton = QPushButton(QgsApplication.getThemeIcon('/mIconTemporal.svg'), "Ver cómo era antes", self)
         self.antesBoton.setToolTip("Pone en el mapa el Catastro tal como estaba en la fecha elegida en Descargar › "
                                    "«Catastro a una fecha»\n(01/01/2005 si no ha elegido otra) y acerca el mapa al GML. "
-                                   "Sirve para ver si el Catastro ha\ncambiado algún lindero desde el levantamiento. Se "
-                                   "activa tras «Comparar con el Catastro»")
+                                   "Sirve para ver si el Catastro ha\ncambiado algún lindero desde el levantamiento (con "
+                                   "la ortofoto histórica de ese año si está\nmarcada esa casilla en Descargar). Se activa "
+                                   "tras «Comparar con el Catastro»")
         self.antesBoton.setEnabled(False)
         botones.addStretch(1)
         principal.addLayout(botones)
@@ -579,7 +580,7 @@ class PestanaValidar(QWidget):
                 self.dock.success(f"{texto}; {falta}")
         return comparacion
 
-    def ver_antes(self, *args):
+    def ver_antes(self, *args, segundo_plano=True):
         """El Catastro de la fecha elegida en Descargar, con el mapa acercado al GML (su vista, si está en el mapa)."""
         extension = None
         ya = vistas(self.ruta) if self.ruta else []
@@ -587,7 +588,7 @@ class PestanaValidar(QWidget):
         if ya and iface is not None and hasattr(iface, 'mapCanvas'):
             lienzo = iface.mapCanvas()
             extension = lienzo.mapSettings().layerExtentToOutputExtent(ya[0], ya[0].extent()).buffered(10)
-        return self.dock.pestanaDescargar.anadir_fecha(extension=extension)
+        return self.dock.pestanaDescargar.anadir_fecha(extension=extension, segundo_plano=segundo_plano)
 
     def abrir_sede(self, *args):
         """Abre en el navegador la página de validaciones gráficas de la Sede Electrónica del Catastro."""

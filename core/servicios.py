@@ -334,8 +334,12 @@ def error_legible(mensaje, url=''):
     return mensaje or 'error de red'
 
 
-def pedir(url):
-    """Descarga una dirección con la red de QGIS (respeta el proxy). Devuelve (contenido, texto de error o '')."""
+def pedir(url, avisos=True):
+    """
+    Descarga una dirección con la red de QGIS (respeta el proxy). Devuelve (contenido, texto de error o '').
+    avisos=False para un servicio que responde en HTML (la tabla de vuelos del IGN): no se toma por aviso de
+    mantenimiento.
+    """
     feedback = getattr(_contexto, 'feedback', None)
     limite = getattr(_contexto, 'limite', None)
     if feedback is not None and feedback.isCanceled():
@@ -351,7 +355,7 @@ def pedir(url):
             return b'', CANCELADO
         return b'', error_legible(red.errorMessage(), url)
     datos = bytes(red.reply().content())
-    aviso = mantenimiento(datos) if len(datos) < 20000 else ''  #Las respuestas buenas grandes no se miran
+    aviso = mantenimiento(datos) if avisos and len(datos) < 20000 else ''  #Las respuestas buenas grandes no se miran
     return (b'', aviso) if aviso else (datos, '')
 
 

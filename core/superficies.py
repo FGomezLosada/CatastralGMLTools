@@ -285,10 +285,12 @@ def _leyenda_parcela(parcelas, foco, vecinas):
     return leyenda(entradas)
 
 
-def html(lectura, ruta_gml, lista, inscrita=None, autor='', ahora=None, consulta=None, vecinas=(), ortofoto=b''):
+def html(lectura, ruta_gml, lista, inscrita=None, autor='', ahora=None, consulta=None, vecinas=(), ortofoto=b'',
+         firma=None):
     """
-    Texto HTML del informe. consulta: fecha de la consulta de las colindantes al Catastro (None si no se consultó);
-    vecinas: esas parcelas catastrales (ElementoGML), que se dibujan en gris en el croquis de cada parcela; ortofoto:
+    Texto HTML del informe. firma: None, o {'titulacion', 'lugar'} para un apartado final con el lugar, la fecha y el
+    espacio para firmar (petición del 30/12/2026); los escribe el usuario, nunca salen de un informe de la Sede.
+    consulta: fecha de la consulta de las colindantes al Catastro (None si no se consultó); vecinas: esas parcelas catastrales (ElementoGML), que se dibujan en gris en el croquis de cada parcela; ortofoto:
     imagen del encuadre del croquis general (vista_croquis), que va debajo de las parcelas.
     """
     ahora = ahora or datetime.datetime.now()
@@ -354,6 +356,9 @@ def html(lectura, ruta_gml, lista, inscrita=None, autor='', ahora=None, consulta
   .grafico {{ display:block; width:100%; max-width:760px; margin:12px auto 16px; color:var(--texto); }}
   .etiqueta {{ font-size:12px; fill:var(--texto); paint-order:stroke; stroke:var(--fondo); stroke-width:3px; }}
   section {{ page-break-inside:avoid; }}
+  .firma {{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap; margin:18px 0 8px;
+            page-break-inside:avoid; }}
+  .firma .fdo {{ text-align:center; min-width:240px; }} .firma .espacio {{ height:64px; border-bottom:1px solid var(--texto); }}
   footer {{ margin-top:32px; font-size:.85em; opacity:.75; border-top:1px solid var(--linea); padding-top:8px; }}
 </style>
 </head>
@@ -385,12 +390,36 @@ m²). La del elipsoide GRS80 es la del terreno sin relieve; en terreno inclinado
 rumbo al que da cada lado (el lado norte de una parcela linda «al N»). Coordenadas UTM en metros (EPSG:{lectura.epsg});
 los números de los vértices son los del croquis de cada parcela (en él se omiten los de vértices muy juntos).</p>
 {detalle}
-
+{bloque_firma(firma, autor, ahora, lectura.epsg, ruta_gml)}
 <footer>Generado con {escape(NOMBRE)} {escape(version())} (herramienta no oficial, GPL-2.0-or-later) a partir del fichero
 <code>{escape(os.path.basename(ruta_gml))}</code>.</footer>
 </body>
 </html>
 """)
+
+
+MESES = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre',
+         'diciembre')
+
+
+def fecha_larga(fecha):
+    return f"{fecha.day} de {MESES[fecha.month - 1]} de {fecha.year}"
+
+
+def bloque_firma(firma, autor, ahora, epsg, ruta_gml):
+    """Apartado «Firma» (vacío si no se pide): frase de las coordenadas, lugar y fecha, y el espacio para firmar."""
+    if not firma:
+        return ''
+    lugar = (firma.get('lugar') or '').strip()
+    titulacion = (firma.get('titulacion') or '').strip()
+    cuando = f"En {escape(lugar)}, a {fecha_larga(ahora)}" if lugar else f"A {fecha_larga(ahora)}"
+    return (f'<h2>Firma</h2>\n<p>Las coordenadas de este informe (EPSG:{epsg}) corresponden a la representación gráfica del '
+            f'fichero <code>{escape(os.path.basename(ruta_gml))}</code>.</p>\n'
+            f'<div class="firma"><div>{cuando}</div><div class="fdo"><div class="espacio"></div>'
+            f'Fdo.: {escape(autor.strip()) if autor and autor.strip() else "&nbsp;" * 40}'
+            + (f'<br><span class="meta">{escape(titulacion)}</span>' if titulacion else '') + '</div></div>\n'
+            '<p class="aviso-legal">Documento técnico no oficial: no sustituye al informe de validación gráfica de la Sede '
+            'Electrónica del Catastro.</p>\n')
 
 
 def _csv_num(valor, decimales=2):
@@ -438,11 +467,12 @@ def escribir_csv(lista, ruta_gml):
     return rutas
 
 
-def escribir(lectura, ruta_gml, lista, ruta=None, inscrita=None, autor='', consulta=None, vecinas=(), ortofoto=b''):
+def escribir(lectura, ruta_gml, lista, ruta=None, inscrita=None, autor='', consulta=None, vecinas=(), ortofoto=b'',
+             firma=None):
     """Escribe el informe (por defecto junto al GML) y devuelve su ruta; lanza OSError si no se puede escribir."""
     ruta = ruta or ruta_por_defecto(ruta_gml)
     problema = escribir_texto(ruta, html(lectura, ruta_gml, lista, inscrita, autor, consulta=consulta, vecinas=vecinas,
-                                       ortofoto=ortofoto), 'utf-8')
+                                       ortofoto=ortofoto, firma=firma), 'utf-8')
     if problema is not None:
         raise OSError(problema.mensaje)
     return ruta

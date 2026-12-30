@@ -23,7 +23,7 @@ import tempfile
 import time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PRUEBAS = ['smoke_test.py', 'package_test.py', 'refcat_test.py', 'geometria_test.py', 'gml_parcela_test.py', 'parcela_ui_test.py', 'gml_lector_test.py', 'validar_ui_test.py', 'validador_test.py', 'esquemas_test.py', 'informe_test.py', 'servicios_test.py', 'descargar_ui_test.py', 'comparacion_test.py', 'alteraciones_test.py', 'unir_test.py', 'union_test.py', 'gml_edificio_test.py', 'edificio_ui_test.py', 'robustez_test.py', 'division_test.py', 'panel_test.py', 'conversor_test.py', 'superficies_test.py', 'ajuste_test.py', 'comparar_gml_test.py', 'comparar_casos_test.py', 'validar_casos_test.py', 'comparacion_casos_test.py', 'parcela_casos_test.py', 'parcela_pasos_test.py', 'division_casos_test.py', 'edificio_casos_test.py', 'descargar_casos_test.py', 'unir_casos_test.py', 'conversor_casos_test.py', 'superficies_casos_test.py', 'ajuste_casos_test.py', 'panel_casos_test.py', 'xml_roto_casos_test.py', 'coordenadas_casos_test.py', 'identidad_casos_test.py', 'apoyo_casos_test.py', 'informe_sede_casos_test.py', 'edificio_multirrecinto_test.py', 'catastro_fecha_test.py', 'graficos_test.py']
+PRUEBAS = ['smoke_test.py', 'package_test.py', 'refcat_test.py', 'geometria_test.py', 'gml_parcela_test.py', 'parcela_ui_test.py', 'gml_lector_test.py', 'validar_ui_test.py', 'validador_test.py', 'esquemas_test.py', 'informe_test.py', 'servicios_test.py', 'descargar_ui_test.py', 'comparacion_test.py', 'alteraciones_test.py', 'unir_test.py', 'union_test.py', 'gml_edificio_test.py', 'edificio_ui_test.py', 'robustez_test.py', 'division_test.py', 'panel_test.py', 'conversor_test.py', 'superficies_test.py', 'ajuste_test.py', 'comparar_gml_test.py', 'comparar_casos_test.py', 'validar_casos_test.py', 'comparacion_casos_test.py', 'parcela_casos_test.py', 'parcela_pasos_test.py', 'division_casos_test.py', 'edificio_casos_test.py', 'descargar_casos_test.py', 'unir_casos_test.py', 'conversor_casos_test.py', 'superficies_casos_test.py', 'ajuste_casos_test.py', 'panel_casos_test.py', 'xml_roto_casos_test.py', 'coordenadas_casos_test.py', 'identidad_casos_test.py', 'apoyo_casos_test.py', 'informe_sede_casos_test.py', 'edificio_multirrecinto_test.py', 'catastro_fecha_test.py', 'graficos_test.py', 'ortofotos_test.py', 'firma_test.py', 'lindero_test.py']
 ESPERA = 600  #Segundos máximos por prueba
 ESPERA_TRAZA = 150  #Segundos tras los que una prueba colgada guarda su traza y se cierra
 ESPERA_ARRANQUE = 60  #Segundos máximos para que arranque QGIS en el proceso de la prueba
@@ -161,6 +161,7 @@ def ejecutar_una(prueba):
     traza = open(os.path.join(RAIZ, 'tests', f'salida_traza_{os.path.splitext(os.path.basename(prueba))[0]}.txt'), 'w')  # noqa: SIM115 (abierto hasta el final)
     #QGIS 4.2 en Windows se queda a veces colgado al arrancar (initQgis, antes de cargar nada del plugin; 15/10/2026):
     #si el arranque pasa de ESPERA_ARRANQUE segundos, se cierra con ARRANQUE_COLGADO y el padre lo reintenta
+    faulthandler.enable(file=traza, all_threads=True)  #Si QGIS se cierra de golpe (0xC0000005), dónde estaba (30/12/2026)
     faulthandler.dump_traceback_later(ESPERA_ARRANQUE, exit=True, file=traza)
     arrancar_qgis()
     faulthandler.cancel_dump_traceback_later()

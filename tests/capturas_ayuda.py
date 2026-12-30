@@ -171,6 +171,13 @@ pes.fondo.setChecked(False)  #Sin ortofoto (no se descarga nada de fuera)
 pes.rc.setText(sim.RC)
 pes.descargar(segundo_plano=False)
 captura('descargar.png')
+#Catastro a una fecha y ortofotos históricas (sin pedir nada al IGN: la barra con los vuelos que tiene Nerja)
+pes.vuelos_consultados = True  #Que al abrir el grupo no consulte la zona por internet
+pes.grupoFecha.setCollapsed(False)
+pes.poner_vuelos(['AMS_1956-1957', 'Interministerial_1973-1986', 'Nacional_1981-1986', 'OLISTAT', 'SIGPAC', 'PNOA2004',
+                  'PNOA2006', 'PNOA2008', 'PNOA2010', 'PNOA2013', 'PNOA2016', 'PNOA2019', 'PNOA2022'], 'PNOA2006')
+captura('descargar_fecha.png', pes.grupoFecha)
+pes.grupoFecha.setCollapsed(True)
 pt = dw.pestanaParcela
 parcela = pt.capa()
 mapa('mapa_descarga.png', parcela)
@@ -190,6 +197,16 @@ captura('parcela_dividir.png')
 pt.division.dividir()
 pt.dividirBoton.click()  #Plegado
 mapa('mapa_division.png', parcela)
+#Mover lindero entre las dos resultantes (solo la vista previa: la división sigue para crear el GML)
+seleccion = parcela.selectedFeatureIds()
+parcela.selectAll()
+pt.linderoBoton.click()
+pt.lindero.modoSup.setCurrentIndex(1)  #gana
+pt.lindero.valor.setText('20')
+captura('parcela_lindero.png')
+pt.lindero.valor.clear()
+pt.linderoBoton.click()  #Plegado
+parcela.selectByIds(seleccion)
 
 # 4. Crear el GML
 carpeta = tempfile.mkdtemp(prefix='cgt_ayuda_')
@@ -230,5 +247,5 @@ for nombre, ancho, alto in hechas:
     print(f"  OK     {nombre} ({ancho} × {alto} px)")
 if ventanas:
     print("  FALLO  ventanas emergentes:", ventanas)
-print("RESULTADO:", "TODO CORRECTO" if len(hechas) == 9 and not ventanas else "HAY FALLOS")
+print("RESULTADO:", "TODO CORRECTO" if len(hechas) == 11 and not ventanas else "HAY FALLOS")
 print("=" * 60)
